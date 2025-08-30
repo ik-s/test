@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Lock, Eye, EyeOff, Shield } from 'lucide-react';
 import Layout, { Card, Button } from './Layout';
 import { useNavigate } from 'react-router-dom';
+import { login } from '../services/api';
 
 const AdminLogin = () => {
   const navigate = useNavigate();
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [formData, setFormData] = useState({
-    username: '',
+    email: '',
     password: ''
   });
   const [showPassword, setShowPassword] = useState(false);
@@ -27,8 +28,8 @@ const AdminLogin = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.username || !formData.password) {
-      setError('아이디와 비밀번호를 모두 입력해주세요.');
+    if (!formData.email || !formData.password) {
+      setError('이메일과 비밀번호를 모두 입력해주세요.');
       return;
     }
 
@@ -36,26 +37,28 @@ const AdminLogin = () => {
     setError('');
 
     try {
-      // 로딩 시뮬레이션
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      console.log('🚀 로그인 시도:', formData.email);
       
-      // 더미 로그인 검증 (실제로는 백엔드에서 처리)
-      if (formData.username === 'admin' && formData.password === 'admin123') {
-        // 로그인 성공 시 세션/토큰 저장
-        localStorage.setItem('adminToken', 'dummy-token');
-        localStorage.setItem('adminUsername', formData.username);
+      // API 호출 시도 (성공하면 실제 데이터, 실패하면 더미 데이터)
+      const response = await login(formData.email, formData.password);
+      
+      if (response.success && response.data) {
+        // 로그인 성공 시 토큰과 사용자 정보 저장
+        localStorage.setItem('adminToken', response.data.token);
+        localStorage.setItem('adminEmail', formData.email);
+        localStorage.setItem('adminUser', JSON.stringify(response.data.user));
+        localStorage.setItem('dataSource', response.dataSource || 'unknown');
         
-        // event-list 페이지로 이동
+        console.log('✅ 로그인 성공:', response.message);
+        console.log('📊 데이터 소스:', response.dataSource);
+        
+        // 어떤 경우든 데이터가 있으면 다음 페이지로 이동
         navigate('/event-list');
       } else {
-        // 임시로 모든 로그인 허용 (백엔드 연동 전 테스트용)
-        localStorage.setItem('adminToken', 'dummy-token');
-        localStorage.setItem('adminUsername', formData.username);
-        
-        // event-list 페이지로 이동
-        navigate('/event-list');
+        setError(response.error || '로그인에 실패했습니다.');
       }
     } catch (err) {
+      console.error('❌ 로그인 오류:', err);
       setError('로그인 중 오류가 발생했습니다. 다시 시도해주세요.');
     } finally {
       setIsLoading(false);
@@ -93,20 +96,20 @@ const AdminLogin = () => {
         <div className="w-full max-w-md">
           <Card isDarkMode={isDarkMode} className="p-8">
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* 아이디 입력 */}
+              {/* 이메일 입력 */}
               <div>
-                <label htmlFor="username" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                  아이디
+                <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  이메일
                 </label>
                 <div className="relative">
                   <input
-                    type="text"
-                    id="username"
-                    name="username"
-                    value={formData.username}
+                    type="email"
+                    id="email"
+                    name="email"
+                    value={formData.email}
                     onChange={handleInputChange}
                     className="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 transition-colors"
-                    placeholder="아이디를 입력하세요"
+                    placeholder="이메일을 입력하세요"
                     disabled={isLoading}
                   />
                 </div>

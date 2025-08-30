@@ -1,61 +1,52 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Calendar, Users, Clock, Plus, Search, Filter, MoreVertical, ChevronDown } from 'lucide-react';
 import Layout, { Card, Button } from './Layout';
 import { useNavigate } from 'react-router-dom';
+import { fetchEvents, Event } from '../services/api';
 
 const EventList = () => {
   const navigate = useNavigate();
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [events, setEvents] = useState<Event[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [dataSource, setDataSource] = useState<'api' | 'dummy'>('dummy');
 
-  // 더미 이벤트 데이터
-  const [events] = useState([
-    {
-      id: 1,
-      title: '2025년 신년 경품 이벤트',
-      status: 'active',
-      startDate: '2025-01-15',
-      endDate: '2025-01-15',
-      participants: 1247,
-      maxParticipants: 2000,
-      organization: '모나드 테크',
-      description: '새해를 맞이하여 진행하는 특별한 경품 이벤트입니다.'
-    },
-    {
-      id: 2,
-      title: '봄맞이 쇼핑몰 이벤트',
-      status: 'upcoming',
-      startDate: '2025-03-01',
-      endDate: '2025-03-31',
-      participants: 0,
-      maxParticipants: 1000,
-      organization: '모나드 테크',
-      description: '봄 시즌을 맞이한 쇼핑몰 특별 이벤트입니다.'
-    },
-    {
-      id: 3,
-      title: '여름 휴가 특별 이벤트',
-      status: 'ended',
-      startDate: '2024-07-15',
-      endDate: '2024-08-15',
-      participants: 2156,
-      maxParticipants: 3000,
-      organization: '모나드 테크',
-      description: '여름 휴가 시즌을 위한 특별한 이벤트였습니다.'
-    },
-    {
-      id: 4,
-      title: '가을 문화 축제',
-      status: 'draft',
-      startDate: '2025-09-01',
-      endDate: '2025-09-30',
-      participants: 0,
-      maxParticipants: 1500,
-      organization: '모나드 테크',
-      description: '가을 문화 축제와 함께하는 특별 이벤트입니다.'
+  // 이벤트 목록 로드 함수
+  const loadEvents = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      console.log('🚀 이벤트 목록 로드 시도...');
+      
+      // API 호출 시도 (성공하면 실제 데이터, 실패하면 더미 데이터)
+      const response = await fetchEvents();
+      
+      if (response.success && response.data) {
+        setEvents(response.data);
+        setDataSource(response.dataSource || 'dummy');
+        
+        console.log('✅ 이벤트 목록 로드 성공:', response.message);
+        console.log('📊 데이터 소스:', response.dataSource);
+        console.log('📋 이벤트 개수:', response.data.length);
+      } else {
+        setError(response.error || '이벤트 목록을 불러오는데 실패했습니다.');
+      }
+    } catch (err) {
+      console.error('❌ 이벤트 목록 로드 오류:', err);
+      setError('이벤트 목록을 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setIsLoading(false);
     }
-  ]);
+  };
+
+  // 컴포넌트 마운트 시 이벤트 목록 로드
+  useEffect(() => {
+    loadEvents();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -124,6 +115,16 @@ const EventList = () => {
             <p className="text-base xl:text-lg text-gray-600 dark:text-gray-300">
               관리하고 있는 이벤트들을 확인하고 관리하세요.
             </p>
+            {/* 데이터 소스 표시 */}
+            <div className="mt-2">
+              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                dataSource === 'api' 
+                  ? 'bg-green-100 text-green-800 dark:bg-green-900/20 dark:text-green-400' 
+                  : 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/20 dark:text-yellow-400'
+              }`}>
+                {dataSource === 'api' ? '실제 데이터' : '더미 데이터'}
+              </span>
+            </div>
           </div>
           <Button
             variant="primary"
@@ -177,8 +178,45 @@ const EventList = () => {
         </div>
       </Card>
 
+      {/* 로딩 상태 */}
+      {isLoading && (
+        <Card isDarkMode={isDarkMode} className="text-center py-16">
+          <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
+            <div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+          </div>
+          <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            이벤트 목록을 불러오는 중...
+          </h3>
+          <p className="text-gray-600 dark:text-gray-400">
+            잠시만 기다려주세요.
+          </p>
+        </Card>
+      )}
+
+      {/* 에러 상태 */}
+      {error && !isLoading && (
+        <Card isDarkMode={isDarkMode} className="text-center py-16">
+          <div className="w-16 h-16 bg-red-100 dark:bg-red-900/20 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Calendar size={32} className="text-red-500" />
+          </div>
+          <h3 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            오류가 발생했습니다
+          </h3>
+          <p className="text-gray-600 dark:text-gray-400 mb-6 max-w-md mx-auto">
+            {error}
+          </p>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={loadEvents}
+          >
+            다시 시도
+          </Button>
+        </Card>
+      )}
+
       {/* 이벤트 목록 */}
-      {filteredEvents.length > 0 ? (
+      {!isLoading && !error && filteredEvents.length > 0 && (
         <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
           {filteredEvents.map((event) => (
             <Card 
@@ -242,8 +280,10 @@ const EventList = () => {
             </Card>
           ))}
         </div>
-      ) : (
-        /* 이벤트가 없을 때 */
+      )}
+
+      {/* 이벤트가 없을 때 */}
+      {!isLoading && !error && filteredEvents.length === 0 && (
         <Card isDarkMode={isDarkMode} className="text-center py-16">
           <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
             <Calendar size={32} className="text-gray-400" />
@@ -266,7 +306,7 @@ const EventList = () => {
       )}
 
       {/* 통계 정보 */}
-      {filteredEvents.length > 0 && (
+      {!isLoading && !error && filteredEvents.length > 0 && (
         <Card isDarkMode={isDarkMode} className="mt-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 text-center">
             <div>

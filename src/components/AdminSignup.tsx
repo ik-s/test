@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { UserPlus, Eye, EyeOff, Shield, ArrowLeft } from 'lucide-react';
 import Layout, { Card, Button } from './Layout';
 import { useNavigate } from 'react-router-dom';
+import { signup } from '../services/api';
 
 const AdminSignup = () => {
   const navigate = useNavigate();
@@ -62,20 +63,28 @@ const AdminSignup = () => {
     setError('');
 
     try {
-      // 로딩 시뮬레이션
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      console.log('🚀 회원가입 시도:', formData.email);
       
-      // 더미 회원가입 성공 처리
-      // 실제로는 백엔드에서 계정 생성 후 성공 응답
+      // API 호출 시도 (성공하면 실제 데이터, 실패하면 더미 데이터)
+      const response = await signup(formData.email, formData.password);
       
-      // 회원가입 성공 시 로그인 페이지로 이동
-      navigate('/admin-login', { 
-        state: { 
-          message: '회원가입이 완료되었습니다. 로그인해주세요.',
-          email: formData.email 
-        } 
-      });
+      if (response.success && response.data) {
+        console.log('✅ 회원가입 성공:', response.message);
+        console.log('📊 데이터 소스:', response.dataSource);
+        
+        // 회원가입 성공 시 로그인 페이지로 이동
+        navigate('/admin-login', { 
+          state: { 
+            message: response.message || '회원가입이 완료되었습니다. 로그인해주세요.',
+            email: formData.email,
+            dataSource: response.dataSource
+          } 
+        });
+      } else {
+        setError(response.error || '회원가입에 실패했습니다.');
+      }
     } catch (err) {
+      console.error('❌ 회원가입 오류:', err);
       setError('회원가입 중 오류가 발생했습니다. 다시 시도해주세요.');
     } finally {
       setIsLoading(false);
